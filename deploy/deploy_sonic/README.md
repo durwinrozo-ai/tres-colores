@@ -358,3 +358,17 @@ Boton **Retroceder 3 s** en el panel (pide la casilla de seguridad, como W) y vo
 Sin vision (la camara mira al frente): comprobar que no haya nada detras. Sin boton en los mandos de las gafas Pico.
 Con `--dry-run` no mueve al robot. Probado solo la logica (teclas y voz); falta verlo en MuJoCo y en el robot.
 
+
+## Conectar las gafas Pico 4 (panel, tarjeta «Lentes Pico 4 y mandos»)
+
+Las dos URLs de Vuer usan el mismo WebSocket (`wss://IP:8012`); solo cambia de dónde se descarga el cliente.
+Para que no dependa del azar, el panel muestra siempre la misma secuencia, con enlace y QR:
+
+1. `https://IP:8012` en el Pico: aceptar el certificado autofirmado (una vez por visor). No muestra imagen.
+2. `https://vuer.ai?ws=wss://IP:8012`: cliente recomendado (necesita internet en el Pico). Luego «Virtual Reality».
+3. Respaldo sin internet: `https://IP:8012/?ws=wss://IP:8012` (en el Pico a veces no dibuja la imagen).
+
+El botón **Comprobar conexión** (`/api/pico_check`) verifica: que la IP configurada sea de esta PC (si cambió por DHCP,
+corregirla en Ajustes y reservarla en el router), que el puerto 8012 escuche, la huella del certificado (avisa si cambió
+desde la comprobación anterior: hay que volver a aceptarlo) y si vuer.ai es alcanzable desde la PC.
+El QR se genera en el navegador con `qrcode.js` (qrcode-generator, MIT), servido por el propio panel en `/qr.js`.

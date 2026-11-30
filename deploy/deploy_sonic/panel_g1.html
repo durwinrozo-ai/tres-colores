@@ -115,9 +115,24 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
       <label class="row">Plano del video <select id="pk_plano" onchange="post('/api/config',{pico_plano:this.value})"><option value="mundo">fijo en el espacio</option><option value="head">pegado a las gafas</option></select></label>
       <label class="row"><input type="checkbox" id="pk_auto" onchange="post('/api/config',{usar_pico:this.checked})"> Incluir en «Arrancar todo»</label>
     </div>
-    <p style="margin:8px 0 2px;color:var(--mut)">En las gafas (navegador del Pico, barra de direcciones): <b id="pk_url" style="user-select:all"></b>
-      <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('pk_url').textContent)">Copiar</button>
-      → aceptar el aviso del certificado («Avanzado» → «Continuar») → «Virtual Reality». Si solo ves la cuadrícula azul y negra, el certificado no se aceptó y las gafas no se conectaron (el panel dirá «Gafas sin conectar»). <span id="pk_url2" style="display:none"></span></p>
+    <div class="card" style="margin:10px 0;background:transparent">
+      <h2 style="margin-bottom:6px">Conectar las gafas (siempre en este orden)</h2>
+      <div class="row" style="align-items:flex-start;gap:18px">
+        <div style="max-width:330px"><b>1 · Aceptar el certificado</b> <span style="color:var(--mut)">(una vez por visor; no muestra imagen)</span><br>
+          <span id="pk_url1" style="user-select:all;word-break:break-all"></span>
+          <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('pk_url1').textContent)">Copiar</button>
+          <div id="pk_qr1" style="width:150px;margin-top:6px;background:#fff;padding:6px;border-radius:6px"></div>
+          <div style="color:var(--mut);font-size:12px">«Avanzado» → «Continuar de todas formas». Sin esto vuer.ai carga vacío.</div></div>
+        <div style="max-width:330px"><b>2 · Abrir el cliente</b> <span style="color:var(--mut)">(recomendado, necesita internet en el Pico)</span><br>
+          <span id="pk_url" style="user-select:all;word-break:break-all"></span>
+          <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('pk_url').textContent)">Copiar</button>
+          <div id="pk_qr2" style="width:150px;margin-top:6px;background:#fff;padding:6px;border-radius:6px"></div>
+          <div style="color:var(--mut);font-size:12px">Luego «Virtual Reality». Si ves solo la cuadrícula azul y negra, falta el paso 1.</div></div>
+        <div style="flex:1;min-width:260px"><button class="pri" onclick="picoCheck()">🔎 Comprobar conexión</button>
+          <div id="pk_chk" style="margin-top:6px;font-size:13px"></div>
+          <p style="color:var(--mut);font-size:12px;margin:8px 0 0">Respaldo sin internet (en el Pico a veces no dibuja la imagen): <span id="pk_url2" style="user-select:all;word-break:break-all"></span></p></div>
+      </div>
+    </div>
     <table class="mini"><tr><th>Mando</th><th>Orden</th><th>Mando</th><th>Orden</th></tr>
       <tr><td><b>A</b> (der.)</td><td>🟥 Rojo</td><td><b>X</b> (izq.)</td><td>🟦 Azul</td></tr>
       <tr><td><b>B</b> (der.)</td><td>🟩 Verde</td><td><b>Y</b> (izq.) mantener</td><td>🚶 Avanzar recto (al soltar: PARAR)</td></tr>
@@ -163,7 +178,15 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 
 </section>
 </main>
+<script src="/qr.js"></script>
 <script>
+function picoQR(id,url){const el=$(id);if(!el||!url||el.dataset.u===url)return;el.dataset.u=url;
+ try{const q=qrcode(0,'M');q.addData(url);q.make();el.innerHTML=q.createSvgTag({cellSize:3,margin:0,scalable:true});}catch(e){el.textContent='QR no disponible'}}
+async function picoCheck(){const b=$('pk_chk');b.textContent='Comprobando…';
+ try{const r=await (await fetch('/api/pico_check')).json();
+  b.innerHTML=r.checks.map(c=>'<div>'+(c.ok?'✅ ':'⚠️ ')+c.txt+'</div>').join('')+'<div style="margin-top:4px"><b>'+(r.ok?'Todo en orden para conectar las gafas':'Corrige lo marcado antes de abrir el visor')+'</b></div>';}
+ catch(e){b.textContent='No se pudo comprobar: '+e}}
+
 let S=null, logName='deploy', logSince=0, logBuf=[], camSrc='', cfgBuilt=false;
 const $=id=>document.getElementById(id);
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).catch(()=>({ok:false}));
@@ -237,7 +260,7 @@ function render(){
   if(document.activeElement!==$('pk_modo'))$('pk_modo').value=S.cfg.pico_modo;
   if(document.activeElement!==$('pk_seg'))$('pk_seg').value=S.cfg.pico_seguro;
   if(document.activeElement!==$('pk_ptr'))$('pk_ptr').value=S.cfg.pico_puntero;if(document.activeElement!==$('pk_plano'))$('pk_plano').value=S.cfg.pico_plano;
-  $('pk_auto').checked=!!S.cfg.usar_pico;$('pk_url').textContent=k.url_vuer||'';$('pk_url2').textContent=k.url_local||'';
+  $('pk_auto').checked=!!S.cfg.usar_pico;$('pk_url').textContent=k.url_vuer||'';$('pk_url1').textContent=k.url_local||'';$('pk_url2').textContent=k.url_cliente_local||'';picoQR('pk_qr1',k.url_local);picoQR('pk_qr2',k.url_vuer);
   let q=pill('Visor '+(pp.alive?(k.activo?'activo':pp.state):'apagado'),pp.alive&&k.activo?'ok':pp.alive?'warn':'');
   if(k.activo){q+=pill('Gafas '+(k.gafas?'conectadas':'sin conectar'),k.gafas?'ok':'warn');
    q+=pill('Video '+(k.video_ok?(k.fuente==='programa'?'del programa':'cámara cruda'):'sin imagen'),k.video_ok?'ok':'err');

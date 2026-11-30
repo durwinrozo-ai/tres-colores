@@ -607,9 +607,70 @@ def vision_voz(on):
 def pico_info():
     d = dict(PICO)
     d["activo"] = PROCS["pico"].alive() and time.time() - PICO.get("t", 0) < 3.0
-    d["url_vuer"] = f"https://{CFG['pico_pc_ip']}:8012/?ws=wss://{CFG['pico_pc_ip']}:8012"
-    d["url_local"] = f"https://{CFG['pico_pc_ip']}:8012"
+    ip = CFG['pico_pc_ip']
+    d["url_vuer"] = f"https://vuer.ai?ws=wss://{ip}:8012"        # paso 2: cliente alojado (el recomendado)
+    d["url_local"] = f"https://{ip}:8012"                        # paso 1: solo para aceptar el certificado
+    d["url_cliente_local"] = f"https://{ip}:8012/?ws=wss://{ip}:8012"  # respaldo sin internet
     return d
+
+
+PICO_CERT_SEEN = {"fp": ""}  # huella del certificado vista en la comprobacion anterior
+
+
+def _tcp_ok(host, port, timeout=0.6):
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def pico_check():
+    """Comprueba lo que hace que el visor 'a veces funcione y a veces no': IP, puerto, certificado e internet."""
+    import hashlib
+    import ssl
+    ip = CFG["pico_pc_ip"]
+    out = []
+    # 1) la IP configurada es de esta PC
+    mine = False
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind((ip, 0))
+        s.close()
+        mine = True
+    except OSError:
+        pass
+    out.append({"id": "ip", "ok": mine, "txt": f"IP {ip} " + ("es de esta PC" if mine else
+                "NO es de esta PC: cambió por DHCP. Corrige «IP de la PC» en Ajustes (y reserva la IP en el router)")})
+    # 2) el servidor del visor escucha
+    listen = _tcp_ok(ip if mine else "127.0.0.1", 8012)
+    out.append({"id": "puerto", "ok": listen, "txt": "Puerto 8012 " + ("escuchando" if listen else
+                "cerrado: inicia el visor (botón «Iniciar visor»)")})
+    # 3) certificado: huella y si cambió desde la ultima comprobacion
+    fp = ""
+    if listen:
+        try:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            with socket.create_connection((ip if mine else "127.0.0.1", 8012), timeout=1.5) as raw:
+                with ctx.wrap_socket(raw, server_hostname=ip) as t:
+                    fp = hashlib.sha256(t.getpeercert(binary_form=True)).hexdigest()[:12]
+        except Exception:  # noqa: BLE001
+            fp = ""
+    if fp:
+        changed = bool(PICO_CERT_SEEN["fp"]) and PICO_CERT_SEEN["fp"] != fp
+        PICO_CERT_SEEN["fp"] = fp
+        out.append({"id": "cert", "ok": not changed, "txt": f"Certificado {fp}" + (
+            " — CAMBIÓ: hay que volver a aceptarlo en cada visor (paso 1)" if changed else
+            " (guárdalo: si cambia, el visor pierde la excepción)")})
+    else:
+        out.append({"id": "cert", "ok": False, "txt": "Certificado: sin lectura (el visor no está respondiendo por TLS)"})
+    # 4) internet desde esta PC (el Pico necesita el suyo; esto es solo una pista)
+    net = _tcp_ok("vuer.ai", 443, 1.5)
+    out.append({"id": "net", "ok": net, "txt": "vuer.ai " + ("alcanzable desde esta PC" if net else
+                "no alcanzable desde esta PC: si el Pico tampoco tiene internet, usa el cliente de respaldo (abajo)")})
+    return {"checks": out, "ok": all(c["ok"] for c in out)}
 
 
 def state_json(log=None, since=0):
@@ -655,6 +716,15 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(b)
         elif u.path == "/api/state":
             self._json(state_json(q.get("log", [None])[0], int(q.get("since", ["0"])[0])))
+        elif u.path == "/api/pico_check":
+            self._json(pico_check())
+        elif u.path == "/qr.js":  # generador de QR (MIT), servido local para no depender de internet
+            b = open(os.path.join(HERE, "qrcode.js"), "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
         elif u.path == "/cam.mjpg":
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")

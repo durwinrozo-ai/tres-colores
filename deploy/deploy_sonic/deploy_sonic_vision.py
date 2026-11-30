@@ -57,6 +57,14 @@ HEADER_SIZE = 1280  # debe coincidir con ZMQPackedMessageSubscriber::HEADER_SIZE
 # LocomotionMode (localmotion_kplanner.hpp)
 MODE_IDLE = 0
 MODE_SLOW_WALK = 1  # 0.1 - 0.8 m/s
+MODE_WALK = 2       # marcha normal: el planner decide la velocidad (el mando del Pico de SONIC envia speed=-1)
+MARCHAS = {"slow_walk": MODE_SLOW_WALK, "walk": MODE_WALK}
+MODE_MARCHA = MODE_WALK  # marcha con la que se camina; la fija main() con --marcha
+
+
+def set_marcha(nombre):
+    global MODE_MARCHA
+    MODE_MARCHA = MARCHAS[nombre]
 
 TARGET_STOP, TARGET_SCAN, TARGET_RED, TARGET_GREEN, TARGET_BLUE, TARGET_POINT = -1, 0, 1, 2, 3, 4
 TARGET_MAGENTA, TARGET_VIOLET, TARGET_ORANGE = 5, 6, 7  # fucsia, violeta, naranja (4 queda para PUNTO)
@@ -406,7 +414,7 @@ class Navigator:
             speed = a.slow_speed
         speed = float(np.clip(speed, 0.1, 0.8))
         f = (math.cos(self.theta), math.sin(self.theta), 0.0)
-        return MODE_SLOW_WALK, f, f, speed, label
+        return MODE_MARCHA, f, f, speed, label
 
 
 # ----------------------------------------------------------------------------
@@ -736,6 +744,8 @@ def main():
     p.add_argument("--dry-run", action="store_true",
                    help="calcula todo pero publica siempre IDLE: el robot no se mueve")
     p.add_argument("--target", type=int, default=TARGET_STOP, choices=(-1, 0, 1, 2, 3, 5, 6, 7), help="objetivo inicial")
+    p.add_argument("--marcha", choices=tuple(MARCHAS), default="walk",
+                   help="modo de locomocion de SONIC al caminar: walk (2, el planner decide la velocidad) o slow_walk (1, velocidad 0.1-0.8 m/s nuestra)")
     p.add_argument("--colores", choices=tuple(COLOR_SETS), default="todos",
                    help="colores que se buscan: clasicos (rojo/verde/azul), nuevos (fucsia/violeta/naranja) o todos")
     # navegacion
@@ -760,6 +770,7 @@ def main():
     p.add_argument("--lost-hold", type=float, default=0.4, help="s siguiendo recto si se pierde el color")
     args = p.parse_args()
     set_active(args.colores)
+    set_marcha(args.marcha)
 
     real = args.real
     if real and args.source != "g1":
@@ -821,7 +832,11 @@ def main():
         print("\n" + "=" * 70)
         print(" ROBOT REAL: el robot debe estar de pie, con espacio libre y un operador")
         print(" con el mando Unitree / tecla O en la terminal del deploy.")
-        print(f" walk={args.walk_speed} m/s  slow={args.slow_speed} m/s  scan={args.scan_ang_vel} rad/s")
+        print(f" marcha={args.marcha.upper()}  walk={args.walk_speed} m/s  slow={args.slow_speed} m/s  scan={args.scan_ang_vel} rad/s")
+        if args.marcha == "walk":
+            print(" [Aviso] con WALK la velocidad la decide el planner de SONIC: --walk-speed/--slow-speed/--back-speed y el tope de "
+                  f"{args.max_walk} m/s NO se aplican. Primera prueba con la tecla w, con el mando Unitree en la mano y espacio libre; "
+                  "para velocidad controlada usa --marcha slow_walk.")
         print("=" * 70)
         ans = input('Escribe SI (mayusculas) para enviar start y habilitar el planner: ').strip()
         if ans == "SI":
@@ -928,13 +943,14 @@ def main():
                 f0 = (math.cos(nav.theta), math.sin(nav.theta), 0.0)
                 v_walk = args.walk_speed if walk_dir > 0 else args.back_speed  # atras: --back-speed
                 mv_walk = tuple(walk_dir * c for c in f0)  # movimiento opuesto al rumbo: el robot recula sin girar
-                mode, mv, fc, sp, label = (MODE_SLOW_WALK, mv_walk, f0, float(np.clip(v_walk, 0.1, 0.8)),
+                mode, mv, fc, sp, label = (MODE_MARCHA, mv_walk, f0, float(np.clip(v_walk, 0.1, 0.8)),
                                            "PRUEBA-MARCHA" if walk_dir > 0 else "PRUEBA-RETROCESO")
 
             if args.dry_run:  # prueba sin mover: solo IDLE, igual se ve toda la logica en pantalla
                 pub.send(build_planner(MODE_IDLE, (0, 0, 0), (math.cos(nav.theta), math.sin(nav.theta), 0), -1.0))
             else:
-                pub.send(build_planner(mode, mv, fc, sp))
+                # WALK: velocidad -1 = la elige el planner (igual que el mando oficial); SLOW_WALK: la nuestra
+                pub.send(build_planner(mode, mv, fc, -1.0 if mode == MODE_WALK else sp))
 
             k = ""
             tick += 1
@@ -1018,14 +1034,14 @@ def main():
                 else:
                     walk_dir = 1.0
                     walk_until = time.time() + 3.0
-                    print(f"[Prueba] SLOW_WALK recto 3 s a {args.walk_speed:.2f} m/s (ESPACIO para cortar)")
+                    print(f"[Prueba] {args.marcha.upper()} recto 3 s" + (f" a {args.walk_speed:.2f} m/s" if args.marcha == "slow_walk" else " (velocidad del planner)") + " (ESPACIO para cortar)")
             elif k == "r":
                 if args.dry_run:
                     print("[Prueba] --dry-run activo: el robot NO se mueve. Reinicia sin --dry-run.")
                 else:
                     walk_dir = -1.0
                     walk_until = time.time() + 3.0
-                    print(f"[Prueba] RETROCEDER 3 s a {float(np.clip(args.back_speed, 0.1, 0.8)):.2f} m/s (ESPACIO para cortar)")
+                    print(f"[Prueba] RETROCEDER 3 s ({args.marcha.upper()})" + (f" a {float(np.clip(args.back_speed, 0.1, 0.8)):.2f} m/s" if args.marcha == "slow_walk" else " (velocidad del planner)") + " (ESPACIO para cortar)")
             elif k == "q":
                 break
 

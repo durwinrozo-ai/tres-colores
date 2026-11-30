@@ -372,3 +372,10 @@ El botón **Comprobar conexión** (`/api/pico_check`) verifica: que la IP config
 corregirla en Ajustes y reservarla en el router), que el puerto 8012 escuche, la huella del certificado (avisa si cambió
 desde la comprobación anterior: hay que volver a aceptarlo) y si vuer.ai es alcanzable desde la PC.
 El QR se genera en el navegador con `qrcode.js` (qrcode-generator, MIT), servido por el propio panel en `/qr.js`.
+
+## Marcha de SONIC (`--marcha`, campo «marcha» del panel)
+
+Por defecto el robot camina con **`walk`** (LocomotionMode 2). Con `walk` la velocidad la decide el planner de SONIC
+(se envía `speed=-1`, igual que el mando oficial del Pico), así que `--walk-speed`, `--slow-speed`, `--back-speed` y el tope
+`--max-walk` **no se aplican**. Para velocidad controlada con tope usar `--marcha slow_walk` (modo 1, 0.1–0.8 m/s).
+Primera prueba con `w` (3 s), con el mando Unitree en la mano y espacio libre. No validado en el robot real.

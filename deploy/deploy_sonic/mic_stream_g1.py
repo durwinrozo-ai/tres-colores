@@ -84,7 +84,7 @@ def main():
             if a.nombre and a.nombre.strip().lower() != "auto":
                 print(f"[mic] ninguna tarjeta se llama '{a.nombre}': busco cualquier microfono USB")
             usb = [l for l in lineas if es_usb(l)]
-            cand = usb or [l for l in lineas if not any(x in l.lower() for x in INTERNAS)]
+            cand = usb or [l for l in lineas if not any(x in l.lower() for x in INTERNAS)] or lineas  # ultimo recurso: cualquier tarjeta de entrada
             if cand:
                 if len(cand) > 1:
                     print("[mic] hay varias tarjetas de entrada; uso la primera (para otra: --nombre o --tarjeta):")

@@ -253,7 +253,7 @@ python voz_cajas.py --fuente udp
 ```
 En el robot (Terminal V2), después el emisor (IP de la PC en el cable, `192.168.123.222`):
 ```bash
-python3 mic_stream_g1.py --nombre Insta --destino 192.168.123.222        # o --tarjeta N con el número de arecord -l
+python3 mic_stream_g1.py --nombre Hollyland --destino 192.168.123.222    # (tambien Insta, o auto) o --tarjeta N con el número de arecord -l
 ```
 Habla cerca del micrófono: en la PC `paquetes` debe subir, `nivel` superar `umbral` y salir `[Voz] oi: "..." -> comando ...`.
 Si `paquetes=0`: firewall UDP 5600 de la PC (`sudo ufw status`) o IP de destino equivocada. Si el nivel es muy bajo o detecta ruido, ajustar `--umbral`

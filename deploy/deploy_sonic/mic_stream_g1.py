@@ -28,6 +28,21 @@ def arecord_l():
 INTERNAS = ("hdmi", "hda", "tegra", "nvidia", "dummy", "loopback")  # tarjetas internas: no son un microfono externo
 
 
+def info_tarjeta(n):
+    """Texto de /proc/asound/cards de la tarjeta n (incluye el fabricante USB, p. ej. Hollyland)."""
+    try:
+        txt = open("/proc/asound/cards", errors="replace").read().splitlines()
+    except OSError:
+        return ""
+    out = []
+    for i, l in enumerate(txt):
+        if re.match(rf"\s*{n}\s+\[", l):
+            out.append(l)
+            if i + 1 < len(txt):
+                out.append(txt[i + 1])
+    return " ".join(out)
+
+
 def es_usb(linea):
     """True si la tarjeta de la linea de `arecord -l` esta en un puerto USB."""
     m = re.search(r"(\d+):", linea)
@@ -57,8 +72,9 @@ def main():
         # 1) si se pidio un nombre concreto (puede ser una lista separada por comas), probarlo
         for nom in [n.strip() for n in (a.nombre or "").split(",") if n.strip() and n.strip().lower() != "auto"]:
             for line in lineas:
-                if nom.lower() in line.lower():
-                    card = re.search(r"(\d+):", line).group(1)
+                n_card = re.search(r"(\d+):", line).group(1)
+                if nom.lower() in (line + " " + info_tarjeta(n_card)).lower():
+                    card = n_card
                     print(f"[mic] tarjeta elegida por nombre ({nom}): {line.strip()}")
                     break
             if card is not None:

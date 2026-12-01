@@ -43,7 +43,7 @@ DEFAULT_CFG = {
     "mic_nombre": "auto", "udp_puerto": 5600,
     "stop_y": 0.93, "walk_speed": 0.3, "max_walk": 0.3, "slow_y": 0.80, "slow_speed": 0.15, "scan_ang_vel": 0.3,
     "voz_activacion": "zuu", "voz_umbral": 300, "voz_idioma": "es-CO",
-    "usar_voz": True, "usar_mic": True, "dry_run": False,
+    "usar_voz": True, "usar_mic": True, "dry_run": False, "marcha": "walk",
     "vision_port": 8765, "modo": "real",
     "usar_pico": False, "pico_pc_ip": "192.168.123.104", "pico_modo": "ego", "pico_seguro": "habilitar", "pico_env": "tv",
     "pico_puntero": "rayo", "pico_plano": "mundo", "pico_escala": 1.0, "pico_cal_auto": 0, "pico_yaw": 0.0, "pico_pitch": 0.0,
@@ -290,6 +290,8 @@ def start_proc(name, real=None):
         if real:
             a += ["--source g1", "--real", f"--hsv-file {sh_q(os.path.expanduser(c['hsv_file']))}",
                   f"--scan-ang-vel {c['scan_ang_vel']}"]
+        if c.get("marcha") in ("walk", "slow_walk"):
+            a.append(f"--marcha {c['marcha']}")
         if c.get("dry_run"):
             a.append("--dry-run")
         if c.get("usar_voz"):

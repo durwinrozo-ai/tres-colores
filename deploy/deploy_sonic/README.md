@@ -253,7 +253,7 @@ python voz_cajas.py --fuente udp
 ```
 En el robot (Terminal V2), después el emisor (IP de la PC en el cable, `192.168.123.222`):
 ```bash
-python3 mic_stream_g1.py --nombre Hollyland --destino 192.168.123.222    # (tambien Insta, o auto) o --tarjeta N con el número de arecord -l
+python3 mic_stream_g1.py --nombre Insta --destino 192.168.123.222        # o --tarjeta N con el número de arecord -l
 ```
 Habla cerca del micrófono: en la PC `paquetes` debe subir, `nivel` superar `umbral` y salir `[Voz] oi: "..." -> comando ...`.
 Si `paquetes=0`: firewall UDP 5600 de la PC (`sudo ufw status`) o IP de destino equivocada. Si el nivel es muy bajo o detecta ruido, ajustar `--umbral`
@@ -327,55 +327,3 @@ distancia de parada.
 
 1. ESPACIO (robot quieto) → 2. `q` en la Terminal 3 → 3. Ctrl+C en la Terminal 2 → 4. Ctrl+C en la Terminal A (opcional) → 5. robot sentado o en arnés.
 `fuser 5556/tcp` no debe devolver procesos antes de relanzar (si los hay: `fuser -k 5556/tcp`).
-
-## Colores de busqueda: rojo/verde/azul y fucsia/violeta/naranja
-
-Ademas de rojo (1), verde (2) y azul (3), el programa busca **fucsia (5)**, **violeta (6)** y **naranja (7)**.
-La tecla 4 sigue reservada para el destino "PUNTO" (ir a un punto del piso).
-
-| Color | Tecla | Voz ("zuu, ...") | Gafas Pico | HSV de partida (OpenCV) |
-|---|---|---|---|---|
-| Fucsia | 5 | fucsia, magenta | apuntar a la caja + gatillo derecho | H 147-169, S >= 70, V >= 70 |
-| Violeta | 6 | violeta, morado | apuntar a la caja + gatillo derecho | H 131-146, S >= 50, V >= 40 |
-| Naranja | 7 | naranja | apuntar a la caja + gatillo derecho | H 11-22, S >= 170, V >= 175 |
-
-* `--colores clasicos|nuevos|todos` (por defecto `todos`) elige que colores estan activos: afecta a los recuadros del
-  video y de las gafas, a la calibracion y a las teclas (una tecla de un color inactivo se ignora). En el panel:
-  Ajustes -> "Colores de busqueda" (`colores` en `panel_config.json`). Para un lugar con objetos rojos/verdes/azules:
-  `--colores nuevos`.
-* Los rangos nuevos **no estan probados con la camara real**. Calibrar con las cajas y la luz del lugar:
-  `python deploy_sonic_vision.py --source g1 --calibrar --colores nuevos` (clic = HSV del pixel) y guardar los rangos en el
-  JSON de `--hsv-file`; hay un ejemplo en `hsv_colores_nuevos.json` (claves `magenta`, `violet`, `orange`; tambien se
-  aceptan `fucsia`, `violeta`, `naranja`). Si ya tienes `hsv_real.json`, agrega esas claves en el mismo archivo.
-* Naranja: usar un naranja vivo/fosforescente. Un marron claro anaranjado (p. ej. RGB 190,120,60) puede entrar en el rango.
-* Simulador: `escena_cajas.xml.template` agrega tres cajas mas (fucsia, violeta, naranja); sin probar con MuJoCo.
-
-## Retroceder (tecla R)
-
-Igual que **W** avanza 3 s en linea recta, **R** hace retroceder al robot 3 s: SLOW_WALK con el movimiento opuesto al rumbo
-(el robot sigue mirando al frente y recula, sin girar), a `--back-speed` m/s (panel: Ajustes -> "Velocidad al retroceder", defecto 0.5; en `--real` con tope `--max-walk` 0.3). Se corta con ESPACIO.
-Boton **Retroceder 3 s** en el panel (pide la casilla de seguridad, como W) y voz: "zuu, retrocede" / "zuu, atras".
-Sin vision (la camara mira al frente): comprobar que no haya nada detras. Sin boton en los mandos de las gafas Pico.
-Con `--dry-run` no mueve al robot. Probado solo la logica (teclas y voz); falta verlo en MuJoCo y en el robot.
-
-
-## Conectar las gafas Pico 4 (panel, tarjeta «Lentes Pico 4 y mandos»)
-
-Las dos URLs de Vuer usan el mismo WebSocket (`wss://IP:8012`); solo cambia de dónde se descarga el cliente.
-Para que no dependa del azar, el panel muestra siempre la misma secuencia, con enlace y QR:
-
-1. `https://IP:8012` en el Pico: aceptar el certificado autofirmado (una vez por visor). No muestra imagen.
-2. `https://vuer.ai?ws=wss://IP:8012`: cliente recomendado (necesita internet en el Pico). Luego «Virtual Reality».
-3. Respaldo sin internet: `https://IP:8012/?ws=wss://IP:8012` (en el Pico a veces no dibuja la imagen).
-
-El botón **Comprobar conexión** (`/api/pico_check`) verifica: que la IP configurada sea de esta PC (si cambió por DHCP,
-corregirla en Ajustes y reservarla en el router), que el puerto 8012 escuche, la huella del certificado (avisa si cambió
-desde la comprobación anterior: hay que volver a aceptarlo) y si vuer.ai es alcanzable desde la PC.
-El QR se genera en el navegador con `qrcode.js` (qrcode-generator, MIT), servido por el propio panel en `/qr.js`.
-
-## Marcha de SONIC (`--marcha`, campo «marcha» del panel)
-
-Por defecto el robot camina con **`walk`** (LocomotionMode 2). Con `walk` la velocidad la decide el planner de SONIC
-(se envía `speed=-1`, igual que el mando oficial del Pico), así que `--walk-speed`, `--slow-speed`, `--back-speed` y el tope
-`--max-walk` **no se aplican**. Para velocidad controlada con tope usar `--marcha slow_walk` (modo 1, 0.1–0.8 m/s).
-Primera prueba con `w` (3 s), con el mando Unitree en la mano y espacio libre. No validado en el robot real.

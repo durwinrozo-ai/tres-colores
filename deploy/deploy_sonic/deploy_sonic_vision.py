@@ -10,18 +10,16 @@ GR00T-WholeBodyControl. Funciona en dos modos:
   ROBOT REAL  (--source g1 --real)
     teleimager-server (PC2) ──JPEG ZMQ :55555──▶ este programa ──planner :5556──▶ deploy.sh <interfaz>
 
-Este programa hace de "operador": recibe la camara, detecta rojo/verde/azul y fucsia/violeta/naranja y publica
+Este programa hace de "operador": recibe la camara, detecta rojo/verde/azul y publica
 mensajes `planner` (modo, movimiento, facing) con el mismo formato que
 gear_sonic/scripts/pico_manager_thread_server.py. No usa Pico 4.
 
 Teclas (con foco en la ventana "Lo que ve el robot"; no distingue mayusculas):
     s  girar en el sitio inspeccionando        0  quieto (cancela todo)
     1  buscar y caminar a la caja roja         2  verde        3  azul
-    5  fucsia      6  violeta      7  naranja   (colores nuevos; --colores clasicos|nuevos|todos elige cuales estan activos)
     ESPACIO o x  PARAR (IDLE inmediato)        q  salir (deja al robot quieto)
     w  prueba de marcha: camina recto 3 s sin usar la vision (aisla el problema)
-    r  retroceder: camina hacia atras 3 s (sin vision; mira hacia adelante y recula a --back-speed)
-    Voz (--voz g1|pc): "zuu, busca el rojo/verde/azul/fucsia/violeta/naranja", "zuu, inspecciona", "zuu, quieto"; "para"/"alto" = PARAR
+    Voz (--voz g1|pc): "zuu, busca el rojo/verde/azul", "zuu, inspecciona", "zuu, quieto"; "para"/"alto" = PARAR
     Punto: desde los lentes Pico (gatillo derecho sobre el piso) o POST /punto?x=&y= del panel: camina a ese punto del video
     b  reenviar el comando `start` (en --real: pulsar dos veces en 3 s)
 
@@ -32,9 +30,7 @@ Calibracion de colores (sin enviar nada al robot):
     python deploy_sonic_vision.py --source g1 --calibrar
   Clic en la imagen = imprime el HSV del pixel. Rangos propios con --hsv-file (JSON):
     {"red": [[[0,130,70],[10,255,255]], [[170,130,70],[180,255,255]]],
-     "green": [[[40,80,50],[85,255,255]]], "blue": [[[95,110,50],[130,255,255]]],
-     "magenta": [[[147,70,70],[169,255,255]]], "violet": [[[131,50,40],[146,255,255]]],
-     "orange": [[[11,170,175],[22,255,255]]]}      (magenta = fucsia, violet = violeta, orange = naranja)
+     "green": [[[40,80,50],[85,255,255]]], "blue": [[[95,110,50],[130,255,255]]]}
 """
 import argparse
 import base64
@@ -57,31 +53,9 @@ HEADER_SIZE = 1280  # debe coincidir con ZMQPackedMessageSubscriber::HEADER_SIZE
 # LocomotionMode (localmotion_kplanner.hpp)
 MODE_IDLE = 0
 MODE_SLOW_WALK = 1  # 0.1 - 0.8 m/s
-MODE_WALK = 2       # marcha normal: el planner decide la velocidad (el mando del Pico de SONIC envia speed=-1)
-MARCHAS = {"slow_walk": MODE_SLOW_WALK, "walk": MODE_WALK}
-MODE_MARCHA = MODE_WALK  # marcha con la que se camina; la fija main() con --marcha
-
-
-def set_marcha(nombre):
-    global MODE_MARCHA
-    MODE_MARCHA = MARCHAS[nombre]
 
 TARGET_STOP, TARGET_SCAN, TARGET_RED, TARGET_GREEN, TARGET_BLUE, TARGET_POINT = -1, 0, 1, 2, 3, 4
-TARGET_MAGENTA, TARGET_VIOLET, TARGET_ORANGE = 5, 6, 7  # fucsia, violeta, naranja (4 queda para PUNTO)
-TARGET_NAMES = {-1: "QUIETO", 0: "INSPECCIONANDO", 1: "ROJO", 2: "VERDE", 3: "AZUL", 4: "PUNTO",
-                5: "FUCSIA", 6: "VIOLETA", 7: "NARANJA"}
-# Colores que se buscan: --colores clasicos (1,2,3) | nuevos (5,6,7) | todos. Lo fija main().
-COLOR_SETS = {"clasicos": (1, 2, 3), "nuevos": (5, 6, 7), "todos": (1, 2, 3, 5, 6, 7)}
-ACTIVE_TARGETS = COLOR_SETS["todos"]
-
-
-def set_active(nombre):
-    global ACTIVE_TARGETS
-    ACTIVE_TARGETS = COLOR_SETS[nombre]
-
-# Color (BGR) de los recuadros de cada caja en el video / las gafas
-BOX_BGR = {"1": (60, 60, 255), "2": (60, 200, 60), "3": (255, 120, 40),
-           "5": (200, 60, 240), "6": (230, 60, 150), "7": (30, 140, 255)}
+TARGET_NAMES = {-1: "QUIETO", 0: "INSPECCIONANDO", 1: "ROJO", 2: "VERDE", 3: "AZUL", 4: "PUNTO"}
 
 REAL_MAX_WALK = 0.3  # m/s, tope en --real mientras no se valide el robot
 
@@ -124,10 +98,6 @@ RGB_RULES = {
     TARGET_RED: lambda r, g, b: (r > 150) & (g < 80) & (b < 80),
     TARGET_GREEN: lambda r, g, b: (g > 150) & (r < 80) & (b < 80),
     TARGET_BLUE: lambda r, g, b: (b > 150) & (r < 80) & (g < 80),
-    # nuevos (cajas de simulacion: fucsia 1 0 .6, violeta .5 0 1, naranja 1 .5 0)
-    TARGET_MAGENTA: lambda r, g, b: (r > 200) & (g < 90) & (b > 100) & (b < 225),
-    TARGET_VIOLET: lambda r, g, b: (r > 90) & (r < 175) & (g < 70) & (b > 200),
-    TARGET_ORANGE: lambda r, g, b: (r > 200) & (g > 90) & (g < 175) & (b < 60),
 }
 
 # Camara real: rangos HSV de OpenCV (H 0-180, S y V 0-255). Punto de partida:
@@ -136,14 +106,8 @@ DEFAULT_HSV = {
     TARGET_RED: [((0, 130, 70), (10, 255, 255)), ((170, 130, 70), (180, 255, 255))],
     TARGET_GREEN: [((40, 80, 50), (85, 255, 255))],
     TARGET_BLUE: [((95, 110, 50), (130, 255, 255))],
-    # Colores nuevos: punto de partida SIN probar con la camara real; calibrar con --calibrar y las cajas del lugar.
-    TARGET_MAGENTA: [((147, 70, 70), (169, 255, 255))],   # fucsia
-    TARGET_VIOLET: [((131, 50, 40), (146, 255, 255))],    # violeta / morado
-    TARGET_ORANGE: [((11, 170, 175), (22, 255, 255))],    # naranja vivo (S y V altos para no confundirlo con marron)
 }
-_NAME2T = {"red": TARGET_RED, "green": TARGET_GREEN, "blue": TARGET_BLUE,
-           "magenta": TARGET_MAGENTA, "fucsia": TARGET_MAGENTA, "violet": TARGET_VIOLET, "violeta": TARGET_VIOLET,
-           "orange": TARGET_ORANGE, "naranja": TARGET_ORANGE}
+_NAME2T = {"red": TARGET_RED, "green": TARGET_GREEN, "blue": TARGET_BLUE}
 
 
 def load_hsv_rules(path):
@@ -194,11 +158,11 @@ def mask_stats(mask, min_pixels, largest=False):
 
 def all_boxes(img_rgb, mode, hsv_rules, min_pixels):
     """Caja delimitadora (x0, y0, x1, y1, normalizada 0..1) de cada color visible, para elegirlas con el puntero
-    de los lentes Pico. Devuelve {"1": [...], ...} con los colores activos (ACTIVE_TARGETS); solo los detectados."""
+    de los lentes Pico. Devuelve {"1": [...], "2": [...], "3": [...]} (rojo, verde, azul); solo los detectados."""
     out = {}
     h, w = img_rgb.shape[:2]
     hsv = cv2.cvtColor(np.ascontiguousarray(img_rgb), cv2.COLOR_RGB2HSV) if mode == "hsv" else None
-    for t in ACTIVE_TARGETS:
+    for t in (TARGET_RED, TARGET_GREEN, TARGET_BLUE):
         mask = color_mask(img_rgb, t, mode, hsv_rules, hsv)
         if int(mask.sum()) < min_pixels:
             continue
@@ -414,7 +378,7 @@ class Navigator:
             speed = a.slow_speed
         speed = float(np.clip(speed, 0.1, 0.8))
         f = (math.cos(self.theta), math.sin(self.theta), 0.0)
-        return MODE_MARCHA, f, f, speed, label
+        return MODE_SLOW_WALK, f, f, speed, label
 
 
 # ----------------------------------------------------------------------------
@@ -654,10 +618,10 @@ class PanelBridge:
 
 
 def calibrate(rx, args, hsv_rules):
-    """Muestra la camara y las mascaras de los colores activos. No publica nada."""
+    """Muestra la camara y las mascaras de rojo/verde/azul. No publica nada."""
     win = "Calibracion (clic = HSV del pixel | p = guardar | q = salir)"
     state = {"pt": None}
-    s = 0.6 if len(ACTIVE_TARGETS) + 1 <= 4 else 0.5  # escala de cada panel (mas chica si hay mas de 3 colores)
+    s = 0.6  # escala de cada panel
 
     def on_mouse(ev, x, y, flags, param):
         if ev == cv2.EVENT_LBUTTONDOWN:
@@ -686,7 +650,7 @@ def calibrate(rx, args, hsv_rules):
                 cv2.circle(base, (int(x * s), int(y * s)), 5, (255, 255, 255), 1)
                 cv2.putText(base, f"HSV {h_},{s_},{v_}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
         panels = [base]
-        for t in ACTIVE_TARGETS:
+        for t in (TARGET_RED, TARGET_GREEN, TARGET_BLUE):
             mask = color_mask(frame, t, "hsv", hsv_rules, hsv)
             det, m2 = mask_stats(mask, args.min_pixels, largest=True)
             pan = cv2.resize(cv2.cvtColor((m2.astype(np.uint8) * 255), cv2.COLOR_GRAY2BGR), size,
@@ -695,10 +659,7 @@ def calibrate(rx, args, hsv_rules):
                 f"err={det[1]:+.2f} ymax={det[3]:.2f}" if det[0] else "no detectado")
             cv2.putText(pan, txt, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1)
             panels.append(pan)
-        ncol = 2 if len(panels) <= 4 else 4
-        while len(panels) % ncol:
-            panels.append(np.zeros_like(panels[0]))
-        grid = np.vstack([np.hstack(panels[i:i + ncol]) for i in range(0, len(panels), ncol)])
+        grid = np.vstack([np.hstack(panels[:2]), np.hstack(panels[2:])])
         cv2.imshow(win, grid)
         k = cv2.waitKey(30) & 0xFF
         if k == ord("q"):
@@ -743,17 +704,11 @@ def main():
     p.add_argument("--voz-idioma", default="es-CO")
     p.add_argument("--dry-run", action="store_true",
                    help="calcula todo pero publica siempre IDLE: el robot no se mueve")
-    p.add_argument("--target", type=int, default=TARGET_STOP, choices=(-1, 0, 1, 2, 3, 5, 6, 7), help="objetivo inicial")
-    p.add_argument("--marcha", choices=tuple(MARCHAS), default="walk",
-                   help="modo de locomocion de SONIC al caminar: walk (2, el planner decide la velocidad) o slow_walk (1, velocidad 0.1-0.8 m/s nuestra)")
-    p.add_argument("--colores", choices=tuple(COLOR_SETS), default="todos",
-                   help="colores que se buscan: clasicos (rojo/verde/azul), nuevos (fucsia/violeta/naranja) o todos")
+    p.add_argument("--target", type=int, default=TARGET_STOP, choices=(-1, 0, 1, 2, 3), help="objetivo inicial")
     # navegacion
     p.add_argument("--scan-ang-vel", type=float, default=None, help="rad/s al inspeccionar (sim 0.5 / real 0.3)")
     p.add_argument("--walk-speed", type=float, default=None, help="m/s (SLOW_WALK 0.1-0.8; sim 0.5 / real 0.2)")
     p.add_argument("--slow-speed", type=float, default=None, help="m/s al acercarse (sim 0.25 / real 0.15)")
-    p.add_argument("--back-speed", type=float, default=None,
-                   help="m/s al retroceder con la tecla R (SLOW_WALK 0.1-0.8; defecto = --walk-speed; en --real tope --max-walk)")
     p.add_argument("--slow-y", type=float, default=0.80, help="y_max a partir del cual frena")
     p.add_argument("--max-walk", type=float, default=REAL_MAX_WALK,
                    help=f"tope de --walk-speed en --real (defecto {REAL_MAX_WALK}; SLOW_WALK admite hasta 0.8). Subir de a poco")
@@ -769,8 +724,6 @@ def main():
     p.add_argument("--turn-tol", type=float, default=0.65, help="solo gira en sitio (IDLE) si |err| supera esto")
     p.add_argument("--lost-hold", type=float, default=0.4, help="s siguiendo recto si se pierde el color")
     args = p.parse_args()
-    set_active(args.colores)
-    set_marcha(args.marcha)
 
     real = args.real
     if real and args.source != "g1":
@@ -784,7 +737,6 @@ def main():
     args.stop_y = args.stop_y if stop_y_given else 0.93
     args.scan_ang_vel = args.scan_ang_vel if args.scan_ang_vel is not None else (0.3 if real else 0.5)
     args.walk_speed = args.walk_speed if args.walk_speed is not None else (0.2 if real else 0.5)
-    args.back_speed = args.back_speed if args.back_speed is not None else args.walk_speed
     args.slow_speed = args.slow_speed if args.slow_speed is not None else (0.15 if real else 0.25)
     if real:
         args.max_walk = float(np.clip(args.max_walk, 0.1, 0.8))
@@ -794,7 +746,6 @@ def main():
         if args.walk_speed > args.max_walk:
             print(f"[Seguridad] --walk-speed limitado a {args.max_walk} m/s")
             args.walk_speed = args.max_walk
-        args.back_speed = min(args.back_speed, args.max_walk)
         args.slow_speed = min(args.slow_speed, args.walk_speed)
 
     hsv_rules = load_hsv_rules(args.hsv_file)
@@ -832,11 +783,7 @@ def main():
         print("\n" + "=" * 70)
         print(" ROBOT REAL: el robot debe estar de pie, con espacio libre y un operador")
         print(" con el mando Unitree / tecla O en la terminal del deploy.")
-        print(f" marcha={args.marcha.upper()}  walk={args.walk_speed} m/s  slow={args.slow_speed} m/s  scan={args.scan_ang_vel} rad/s")
-        if args.marcha == "walk":
-            print(" [Aviso] con WALK la velocidad la decide el planner de SONIC: --walk-speed/--slow-speed/--back-speed y el tope de "
-                  f"{args.max_walk} m/s NO se aplican. Primera prueba con la tecla w, con el mando Unitree en la mano y espacio libre; "
-                  "para velocidad controlada usa --marcha slow_walk.")
+        print(f" walk={args.walk_speed} m/s  slow={args.slow_speed} m/s  scan={args.scan_ang_vel} rad/s")
         print("=" * 70)
         ans = input('Escribe SI (mayusculas) para enviar start y habilitar el planner: ').strip()
         if ans == "SI":
@@ -860,7 +807,7 @@ def main():
             from voz_cajas import VozListener
             voz = VozListener(args.voz, args.voz_ip, args.voz_idioma, args.voz_activacion, args.voz_umbral,
                                dispositivo=args.voz_dispositivo, puerto_udp=args.voz_puerto).start()
-            print(f"[Voz] activa ({args.voz}). Frases: 'zuu, busca el rojo/verde/azul/fucsia/violeta/naranja', 'zuu, inspecciona', "
+            print(f"[Voz] activa ({args.voz}). Frases: 'zuu, busca el rojo/verde/azul', 'zuu, inspecciona', "
                   f"'zuu, quieto'; 'para'/'alto' = PARAR (sin palabra de activacion).")
         except Exception as e:  # noqa: BLE001
             print(f"[Voz] no disponible ({type(e).__name__}: {e}); sigo solo con teclado. "
@@ -880,8 +827,7 @@ def main():
     hz = args.rate
     last_b = 0.0
     prev_label = ""
-    walk_until = 0.0  # tecla w / r: prueba de marcha (recta o hacia atras) sin vision
-    walk_dir = 1.0    # +1 avanza (w), -1 retrocede (r)
+    walk_until = 0.0  # tecla w: prueba de marcha recta sin vision
     cajas, tick = {}, 0  # cajas detectadas (para el puntero de los lentes Pico)
     tracker = PointTracker()  # destino sobre el piso elegido en el video (TARGET_POINT)
     point_t0, last_ft = 0.0, -1.0
@@ -939,18 +885,14 @@ def main():
                       "Si no avanzo nada, el objeto ya estaba mas cerca que stop-y: sube --stop-y o alejalo.")
             prev_label = label
 
-            if t0 < walk_until:  # prueba de marcha: SLOW_WALK recto (o hacia atras), ignora la vision
+            if t0 < walk_until:  # prueba de marcha: SLOW_WALK recto, ignora la vision
                 f0 = (math.cos(nav.theta), math.sin(nav.theta), 0.0)
-                v_walk = args.walk_speed if walk_dir > 0 else args.back_speed  # atras: --back-speed
-                mv_walk = tuple(walk_dir * c for c in f0)  # movimiento opuesto al rumbo: el robot recula sin girar
-                mode, mv, fc, sp, label = (MODE_MARCHA, mv_walk, f0, float(np.clip(v_walk, 0.1, 0.8)),
-                                           "PRUEBA-MARCHA" if walk_dir > 0 else "PRUEBA-RETROCESO")
+                mode, mv, fc, sp, label = MODE_SLOW_WALK, f0, f0, float(np.clip(args.walk_speed, 0.1, 0.8)), "PRUEBA-MARCHA"
 
             if args.dry_run:  # prueba sin mover: solo IDLE, igual se ve toda la logica en pantalla
                 pub.send(build_planner(MODE_IDLE, (0, 0, 0), (math.cos(nav.theta), math.sin(nav.theta), 0), -1.0))
             else:
-                # WALK: velocidad -1 = la elige el planner (igual que el mando oficial); SLOW_WALK: la nuestra
-                pub.send(build_planner(mode, mv, fc, -1.0 if mode == MODE_WALK else sp))
+                pub.send(build_planner(mode, mv, fc, sp))
 
             k = ""
             tick += 1
@@ -965,7 +907,7 @@ def main():
                 view = draw_overlay(frame, nav, det, label, hz, mask, real, punto=tracker.norm() if nav.target == TARGET_POINT else None)
                 if bridge is not None:
                     for tk, (bx0, by0, bx1, by1) in cajas.items():
-                        col = BOX_BGR[tk]
+                        col = {"1": (60, 60, 255), "2": (60, 200, 60), "3": (255, 120, 40)}[tk]
                         cv2.rectangle(view, (int(bx0 * 640), int(by0 * 480)), (int(bx1 * 640), int(by1 * 480)), col, 1)
             else:
                 view = np.zeros((480, 640, 3), np.uint8)
@@ -1016,11 +958,8 @@ def main():
             elif k in (" ", "x"):
                 walk_until = 0.0
                 nav.set_target(TARGET_STOP); nav.reset_state(); print("[PARAR] planner en IDLE")
-            elif k in ("1", "2", "3", "5", "6", "7"):
-                if int(k) in ACTIVE_TARGETS:
-                    nav.set_target(int(k), force=True); print(f"[Target] {TARGET_NAMES[int(k)]} (reiniciado)")
-                else:
-                    print(f"[Target] {TARGET_NAMES[int(k)]} no esta activo (--colores {args.colores}); se ignora la tecla {k}")
+            elif k in ("1", "2", "3"):
+                nav.set_target(int(k), force=True); print(f"[Target] {TARGET_NAMES[int(k)]} (reiniciado)")
             elif k == "b":
                 if real and t0 - last_b > 3.0:
                     last_b = t0
@@ -1032,16 +971,8 @@ def main():
                 if args.dry_run:
                     print("[Prueba] --dry-run activo: el robot NO se mueve. Reinicia sin --dry-run.")
                 else:
-                    walk_dir = 1.0
                     walk_until = time.time() + 3.0
-                    print(f"[Prueba] {args.marcha.upper()} recto 3 s" + (f" a {args.walk_speed:.2f} m/s" if args.marcha == "slow_walk" else " (velocidad del planner)") + " (ESPACIO para cortar)")
-            elif k == "r":
-                if args.dry_run:
-                    print("[Prueba] --dry-run activo: el robot NO se mueve. Reinicia sin --dry-run.")
-                else:
-                    walk_dir = -1.0
-                    walk_until = time.time() + 3.0
-                    print(f"[Prueba] RETROCEDER 3 s ({args.marcha.upper()})" + (f" a {float(np.clip(args.back_speed, 0.1, 0.8)):.2f} m/s" if args.marcha == "slow_walk" else " (velocidad del planner)") + " (ESPACIO para cortar)")
+                    print(f"[Prueba] SLOW_WALK recto 3 s a {args.walk_speed:.2f} m/s (ESPACIO para cortar)")
             elif k == "q":
                 break
 

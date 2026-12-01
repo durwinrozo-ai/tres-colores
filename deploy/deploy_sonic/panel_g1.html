@@ -75,12 +75,8 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
       <button class="mv r" onclick="key('1')">🟥 Rojo<kbd>1</kbd></button>
       <button class="mv g" onclick="key('2')">🟩 Verde<kbd>2</kbd></button>
       <button class="mv b" onclick="key('3')">🟦 Azul<kbd>3</kbd></button>
-      <button class="mv" style="border-color:#e0309a" onclick="key('5')">💗 Fucsia<kbd>5</kbd></button>
-      <button class="mv" style="border-color:#8a4fe0" onclick="key('6')">🟪 Violeta<kbd>6</kbd></button>
-      <button class="mv" style="border-color:#f08a1c" onclick="key('7')">🟧 Naranja<kbd>7</kbd></button>
       <button onclick="key('0')">⏸ Quieto<kbd>0</kbd></button>
       <button class="mv" onclick="key('w')">🚶 Prueba marcha 3 s<kbd>W</kbd></button>
-      <button class="mv" onclick="key('r')">↩️ Retroceder 3 s<kbd>R</kbd></button>
       <button onclick="key('b')">↻ Reenviar start<kbd>B</kbd></button>
       <button class="stop" onclick="key(' ')">PARAR<kbd style="color:#fff">ESPACIO</kbd></button>
     </div>
@@ -95,7 +91,7 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
       <button onclick="proc('voz','start')" title="solo escucha y muestra lo que entiende; no mueve al robot. No lo uses a la vez que el programa de cajas con voz">🧪 Probar voz</button>
       <button onclick="proc('voz','stop')">Parar prueba</button>
     </div>
-    <p style="margin:8px 0 4px;color:var(--mut)">Di «<b id="wake">zuu</b>, busca el rojo / verde / azul / fucsia / violeta / naranja», «zuu, inspecciona», «zuu, quieto». «Para» o «alto» = PARAR (no sirve como parada de emergencia).</p>
+    <p style="margin:8px 0 4px;color:var(--mut)">Di «<b id="wake">zuu</b>, busca el rojo / verde / azul», «zuu, inspecciona», «zuu, quieto». «Para» o «alto» = PARAR (no sirve como parada de emergencia).</p>
     <ul class="phr" id="phr"><li><span>—</span>sin frases todavía</li></ul>
   </div>
 
@@ -115,28 +111,12 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
       <label class="row">Plano del video <select id="pk_plano" onchange="post('/api/config',{pico_plano:this.value})"><option value="mundo">fijo en el espacio</option><option value="head">pegado a las gafas</option></select></label>
       <label class="row"><input type="checkbox" id="pk_auto" onchange="post('/api/config',{usar_pico:this.checked})"> Incluir en «Arrancar todo»</label>
     </div>
-    <div class="card" style="margin:10px 0;background:transparent">
-      <h2 style="margin-bottom:6px">Conectar las gafas (siempre en este orden)</h2>
-      <div class="row" style="align-items:flex-start;gap:18px">
-        <div style="max-width:330px"><b>1 · Aceptar el certificado</b> <span style="color:var(--mut)">(una vez por visor; no muestra imagen)</span><br>
-          <span id="pk_url1" style="user-select:all;word-break:break-all"></span>
-          <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('pk_url1').textContent)">Copiar</button>
-          <div id="pk_qr1" style="width:150px;margin-top:6px;background:#fff;padding:6px;border-radius:6px"></div>
-          <div style="color:var(--mut);font-size:12px">«Avanzado» → «Continuar de todas formas». Sin esto vuer.ai carga vacío.</div></div>
-        <div style="max-width:330px"><b>2 · Abrir el cliente</b> <span style="color:var(--mut)">(recomendado, necesita internet en el Pico)</span><br>
-          <span id="pk_url" style="user-select:all;word-break:break-all"></span>
-          <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('pk_url').textContent)">Copiar</button>
-          <div id="pk_qr2" style="width:150px;margin-top:6px;background:#fff;padding:6px;border-radius:6px"></div>
-          <div style="color:var(--mut);font-size:12px">Luego «Virtual Reality». Si ves solo la cuadrícula azul y negra, falta el paso 1.</div></div>
-        <div style="flex:1;min-width:260px"><button class="pri" onclick="picoCheck()">🔎 Comprobar conexión</button>
-          <div id="pk_chk" style="margin-top:6px;font-size:13px"></div>
-          <p style="color:var(--mut);font-size:12px;margin:8px 0 0">Respaldo sin internet (en el Pico a veces no dibuja la imagen): <span id="pk_url2" style="user-select:all;word-break:break-all"></span></p></div>
-      </div>
-    </div>
+    <p style="margin:8px 0 2px;color:var(--mut)">En las gafas (navegador del Pico, barra de direcciones): <b id="pk_url" style="user-select:all"></b>
+      <button onclick="navigator.clipboard&&navigator.clipboard.writeText($('pk_url').textContent)">Copiar</button>
+      → aceptar el aviso del certificado («Avanzado» → «Continuar») → «Virtual Reality». Si solo ves la cuadrícula azul y negra, el certificado no se aceptó y las gafas no se conectaron (el panel dirá «Gafas sin conectar»). <span id="pk_url2" style="display:none"></span></p>
     <table class="mini"><tr><th>Mando</th><th>Orden</th><th>Mando</th><th>Orden</th></tr>
       <tr><td><b>A</b> (der.)</td><td>🟥 Rojo</td><td><b>X</b> (izq.)</td><td>🟦 Azul</td></tr>
       <tr><td><b>B</b> (der.)</td><td>🟩 Verde</td><td><b>Y</b> (izq.) mantener</td><td>🚶 Avanzar recto (al soltar: PARAR)</td></tr>
-      <tr><td colspan="4">💗 Fucsia, 🟪 Violeta y 🟧 Naranja (teclas 5, 6, 7) no tienen botón en los mandos: se eligen <b>apuntando</b> a la caja y con el gatillo derecho.</td></tr>
       <tr><td><b>Gatillo der.</b></td><td>🎯 Elegir la caja a la que apuntas; si apuntas al piso sin caja, <b>ir a ese punto</b></td><td>Gatillo izq.</td><td><b>PARAR</b> (siempre)</td></tr>
       <tr><td>Clic joystick der.</td><td>🔄 Inspeccionar</td><td>Clic joystick izq.</td><td>⏸ Quieto</td></tr>
       <tr><td>Calibrar el puntero</td><td>Apuntando a la cruz del centro: botón <b>🎯 Calibrar puntero</b> (cuenta atrás 4 s), <b>gatillo derecho</b> (la primera vez), los 2 clics a la vez, o mantener un clic 1 s</td><td>Grip (lateral)</td><td>Seguro: habilita las órdenes de movimiento</td></tr></table>
@@ -178,15 +158,7 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 
 </section>
 </main>
-<script src="/qr.js"></script>
 <script>
-function picoQR(id,url){const el=$(id);if(!el||!url||el.dataset.u===url)return;el.dataset.u=url;
- try{const q=qrcode(0,'M');q.addData(url);q.make();el.innerHTML=q.createSvgTag({cellSize:3,margin:0,scalable:true});}catch(e){el.textContent='QR no disponible'}}
-async function picoCheck(){const b=$('pk_chk');b.textContent='Comprobando…';
- try{const r=await (await fetch('/api/pico_check')).json();
-  b.innerHTML=r.checks.map(c=>'<div>'+(c.ok?'✅ ':'⚠️ ')+c.txt+'</div>').join('')+'<div style="margin-top:4px"><b>'+(r.ok?'Todo en orden para conectar las gafas':'Corrige lo marcado antes de abrir el visor')+'</b></div>';}
- catch(e){b.textContent='No se pudo comprobar: '+e}}
-
 let S=null, logName='deploy', logSince=0, logBuf=[], camSrc='', cfgBuilt=false;
 const $=id=>document.getElementById(id);
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).catch(()=>({ok:false}));
@@ -211,7 +183,7 @@ function confirmarSI(){if(!$('okSafe').checked){alert('Marca primero la casilla 
 const FIELDS=[['robot_user','Usuario robot'],['robot_pc2','IP PC2 (cámara)'],['robot_pc1','IP PC1'],['pc_ip','IP de esta PC'],['iface','Interfaz de red'],
  ['gr00t','Carpeta GR00T'],['repo_dir','Carpeta del repo'],['hsv_file','Archivo HSV'],['mic_nombre','Micrófono: auto = cualquier USB (o parte del nombre)'],['udp_puerto','Puerto UDP audio'],
  ['stop_y','stop-y (parada)'],['walk_speed','Velocidad de avance m/s'],['max_walk','Tope de velocidad real m/s (máx 0.8)'],['slow_y','y_max donde empieza a frenar'],['slow_speed','Velocidad de acercamiento m/s'],['scan_ang_vel','Giro rad/s'],['voz_activacion','Palabra de activación'],
- ['voz_umbral','Umbral de voz'],['voz_idioma','Idioma voz'],['usar_voz','Programa de cajas con voz (bool)'],['usar_mic','Arranque incluye micrófono (bool)'],['dry_run','Dry-run: no mueve al robot (bool)'],['marcha','Marcha de SONIC: walk (la velocidad la decide el planner) | slow_walk (velocidad nuestra, con tope)'],['colores','Colores de búsqueda: clasicos | nuevos | todos'],['back_speed','Velocidad al retroceder, tecla R (m/s)'],['pico_pc_ip','Pico: IP de esta PC en la red del visor'],['pico_escala','Pico: tamaño del plano del video (puntero)'],['pico_yaw','Pico: ajuste fino del rayo, yaw (°)'],['pico_pitch','Pico: ajuste fino del rayo, pitch (°)'],['pico_env','Pico: entorno conda'],['pico_cal_auto','Pico: calibrar el puntero solo a los N s de conectar (0 = no)'],['depth_far','Profundidad: alcance de la escala (m)'],['depth_port','Puerto de profundidad (robot)'],['sim_depth_port','Puerto de profundidad (simulador)'],['sim_ventana','Ventana de MuJoCo (AnchoxAlto+X+Y, o off)']];
+ ['voz_umbral','Umbral de voz'],['voz_idioma','Idioma voz'],['usar_voz','Programa de cajas con voz (bool)'],['usar_mic','Arranque incluye micrófono (bool)'],['dry_run','Dry-run: no mueve al robot (bool)'],['pico_pc_ip','Pico: IP de esta PC en la red del visor'],['pico_escala','Pico: tamaño del plano del video (puntero)'],['pico_yaw','Pico: ajuste fino del rayo, yaw (°)'],['pico_pitch','Pico: ajuste fino del rayo, pitch (°)'],['pico_env','Pico: entorno conda'],['pico_cal_auto','Pico: calibrar el puntero solo a los N s de conectar (0 = no)'],['depth_far','Profundidad: alcance de la escala (m)'],['depth_port','Puerto de profundidad (robot)'],['sim_depth_port','Puerto de profundidad (simulador)'],['sim_ventana','Ventana de MuJoCo (AnchoxAlto+X+Y, o off)']];
 function buildForm(){const f=$('form');f.innerHTML='';for(const [k,l] of FIELDS){const v=S.cfg[k];const lab=document.createElement('label');lab.textContent=l;
  let i;if(typeof v==='boolean'){i=document.createElement('input');i.type='checkbox';i.checked=v}else{i=document.createElement('input');i.value=v}
  i.id='f_'+k;lab.appendChild(i);f.appendChild(lab)}cfgBuilt=true}
@@ -246,7 +218,7 @@ function render(){
  if(want!==camSrc){camSrc=want;$('cam').src=want||'';$('cam').style.display=want?'block':'none'}
  $('camNone').style.display=want?'none':'grid';
  // chips
- if(v){const f=x=>x==null?'—':x;$('chips').innerHTML=`<span class="chip">Objetivo <b>${v.target}</b></span><span class="chip">Estado <b>${v.label}</b></span><span class="chip">y_max <b>${f(v.y_max)}</b> / parada ${v.stop_y}</span><span class="chip">error <b>${f(v.err)}</b></span><span class="chip">vel <b>${v.speed}</b> m/s</span><span class="chip">${v.hz} Hz</span><span class="chip">${v.real?'REAL':'SIM'}${v.dry_run?' · DRY-RUN':''}${v.walking_test?' · '+(v.label==='PRUEBA-RETROCESO'?'RETROCEDIENDO':'PRUEBA MARCHA'):''}</span>`;
+ if(v){const f=x=>x==null?'—':x;$('chips').innerHTML=`<span class="chip">Objetivo <b>${v.target}</b></span><span class="chip">Estado <b>${v.label}</b></span><span class="chip">y_max <b>${f(v.y_max)}</b> / parada ${v.stop_y}</span><span class="chip">error <b>${f(v.err)}</b></span><span class="chip">vel <b>${v.speed}</b> m/s</span><span class="chip">${v.hz} Hz</span><span class="chip">${v.real?'REAL':'SIM'}${v.dry_run?' · DRY-RUN':''}${v.walking_test?' · PRUEBA MARCHA':''}</span>`;
   $('vozOn').checked=v.voz_enabled}else $('chips').innerHTML='<span class="chip">Programa de cajas apagado</span>';
  if(S.cam.depth_center_m!=null)$('chips').innerHTML+=`<span class="chip">Profundidad al centro <b>${S.cam.depth_center_m} m</b></span>`;
  $('vozOn').disabled=!v;
@@ -260,7 +232,7 @@ function render(){
   if(document.activeElement!==$('pk_modo'))$('pk_modo').value=S.cfg.pico_modo;
   if(document.activeElement!==$('pk_seg'))$('pk_seg').value=S.cfg.pico_seguro;
   if(document.activeElement!==$('pk_ptr'))$('pk_ptr').value=S.cfg.pico_puntero;if(document.activeElement!==$('pk_plano'))$('pk_plano').value=S.cfg.pico_plano;
-  $('pk_auto').checked=!!S.cfg.usar_pico;$('pk_url').textContent=k.url_vuer||'';$('pk_url1').textContent=k.url_local||'';$('pk_url2').textContent=k.url_cliente_local||'';picoQR('pk_qr1',k.url_local);picoQR('pk_qr2',k.url_vuer);
+  $('pk_auto').checked=!!S.cfg.usar_pico;$('pk_url').textContent=k.url_vuer||'';$('pk_url2').textContent=k.url_local||'';
   let q=pill('Visor '+(pp.alive?(k.activo?'activo':pp.state):'apagado'),pp.alive&&k.activo?'ok':pp.alive?'warn':'');
   if(k.activo){q+=pill('Gafas '+(k.gafas?'conectadas':'sin conectar'),k.gafas?'ok':'warn');
    q+=pill('Video '+(k.video_ok?(k.fuente==='programa'?'del programa':'cámara cruda'):'sin imagen'),k.video_ok?'ok':'err');
@@ -284,7 +256,7 @@ function render(){
 }
 document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();
  if(k===' '){e.preventDefault();key(' ');return}
- if('s0123567wrb'.includes(k)&&k.length===1){const mv='s123567wr'.includes(k);if(mv&&!($('okSafe').checked||!modoReal()))return;key(k)}});
+ if('s0123wb'.includes(k)&&k.length===1){const mv='s123w'.includes(k);if(mv&&!($('okSafe').checked||!modoReal()))return;key(k)}});
 async function poll(){
  try{const r=await fetch(`/api/state?log=${logName}&since=${logSince}`);S=await r.json();
   if(!cfgBuilt)buildForm();
